@@ -9,7 +9,7 @@ TOOLS=/mnt/us/Kindle_Tools
 LOGROOT="$TOOLS/logs"
 ARM="$TOOLS/api-create.arm"
 PAIR_ARM="$TOOLS/pair-api-create.arm"
-EXPECTED_VERSION=3.15.2-a4175a9
+EXPECTED_VERSION=3.15.2-46f5e87
 mkdir -p "$LOGROOT" || exit 1
 OUT="$LOGROOT/menu-$ACTION-$(date +%Y%m%d-%H%M%S)-$$"
 mkdir "$OUT" || exit 1
@@ -29,7 +29,8 @@ status() {
 }
 
 valid_status() {
-    grep -Eq '"version"[[:space:]]*:[[:space:]]*"3\.15\.2-a4175a9"' "$1" &&
+    version=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1")
+    [ "$version" = "$EXPECTED_VERSION" ] &&
     grep -Eq '"daemon_running"[[:space:]]*:[[:space:]]*(true|false)' "$1"
 }
 
@@ -298,11 +299,11 @@ case "$ACTION" in
         active=$(grep -v '^[[:space:]]*#' "$BASE/devices.conf" 2>/dev/null | grep -v '^[[:space:]]*$')
         printf '%s\n' "$active" | grep -Eq '^[0-9A-Fa-f:]{17}[[:space:]]+ble[[:space:]]+KeyKey Mini BLE1$' || { rm -f "$PAIR_ARM"; alert "KeyKey baseline changed; no creation"; exit 1; }
         [ -x "$BIN" ] || { rm -f "$PAIR_ARM"; alert "HID binary unavailable"; exit 1; }
-        [ "$(cat "$BASE/dist/kindle_hid_passthrough/BUILD_SHA" 2>/dev/null)" = a4175a9 ] || { rm -f "$PAIR_ARM"; alert "Build mismatch"; exit 1; }
+        [ "$(cat "$BASE/dist/kindle_hid_passthrough/BUILD_SHA" 2>/dev/null)" = 46f5e87 ] || { rm -f "$PAIR_ARM"; alert "Build mismatch"; exit 1; }
         launcher_hash=$(sha256sum "$BIN" 2>/dev/null); launcher_hash=${launcher_hash%% *}
         main_hash=$(sha256sum "$BASE/dist/main.bin" 2>/dev/null); main_hash=${main_hash%% *}
         [ "$launcher_hash" = 8bea5e753d1263a695d238d5c39c388bc9bd342e51422dc5ddbe67acd8ab5229 ] || { rm -f "$PAIR_ARM"; alert "Launcher hash mismatch"; exit 1; }
-        [ "$main_hash" = d912bce9a322ce68ec848d1f88b3c0b9de862cc85b9f6a8ace3c88cb39a065f8 ] || { rm -f "$PAIR_ARM"; alert "Runtime hash mismatch"; exit 1; }
+        [ "$main_hash" = d31ca348508d22e0d495280a123f8141ec5530ffb7c5a09428513904602e5af6 ] || { rm -f "$PAIR_ARM"; alert "Runtime hash mismatch"; exit 1; }
         backup="$TOOLS/backups/pair-api-prep-$(date +%Y%m%d-%H%M%S)"
         mkdir -p "$backup/cache" || { rm -f "$PAIR_ARM"; alert "Cannot create pairing API backup"; exit 1; }
         cp "$BASE/devices.conf" "$backup/devices.conf" || { rm -f "$PAIR_ARM"; alert "Cannot back up devices.conf"; exit 1; }
@@ -349,11 +350,11 @@ case "$ACTION" in
         stock_bt_ready || { rm -f "$ARM"; alert "Stock Bluetooth is not warm; no API created"; exit 1; }
         [ -x "$BIN" ] || { rm -f "$ARM"; alert "HID binary unavailable"; exit 1; }
         validate_creation_config || { rm -f "$ARM"; alert "Saved-device configuration mismatch"; exit 1; }
-        [ "$(cat "$BASE/dist/kindle_hid_passthrough/BUILD_SHA" 2>/dev/null)" = a4175a9 ] || { rm -f "$ARM"; alert "Build mismatch"; exit 1; }
+        [ "$(cat "$BASE/dist/kindle_hid_passthrough/BUILD_SHA" 2>/dev/null)" = 46f5e87 ] || { rm -f "$ARM"; alert "Build mismatch"; exit 1; }
         launcher_hash=$(sha256sum "$BIN" 2>/dev/null); launcher_hash=${launcher_hash%% *}
         main_hash=$(sha256sum "$BASE/dist/main.bin" 2>/dev/null); main_hash=${main_hash%% *}
         [ "$launcher_hash" = 8bea5e753d1263a695d238d5c39c388bc9bd342e51422dc5ddbe67acd8ab5229 ] || { rm -f "$ARM"; alert "Launcher hash mismatch"; exit 1; }
-        [ "$main_hash" = d912bce9a322ce68ec848d1f88b3c0b9de862cc85b9f6a8ace3c88cb39a065f8 ] || { rm -f "$ARM"; alert "Runtime hash mismatch"; exit 1; }
+        [ "$main_hash" = d31ca348508d22e0d495280a123f8141ec5530ffb7c5a09428513904602e5af6 ] || { rm -f "$ARM"; alert "Runtime hash mismatch"; exit 1; }
         rm -f "$ARM"
         ( setsid "$BIN" --daemon </dev/null >>"$OUT/daemon-stdio.log" 2>&1 & )
         created=no
@@ -370,7 +371,7 @@ case "$ACTION" in
         done
         if [ "$created" = yes ]; then
             conn=$(connection_label "$OUT/status-final.json")
-            alert "API created once; $conn"
+            alert "API created once; $conn. HID now owns Bluetooth; do not use the stock Bluetooth toggle"
         else
             alert "API not verified within 20 seconds; do not retry"
             exit 1

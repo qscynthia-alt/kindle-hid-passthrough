@@ -250,6 +250,11 @@ function BluetoothControl:onRetryPageTurnerConnection()
     return true
 end
 
+function BluetoothControl:onConnectJoyCon()
+    self:chooseClassicDevice()
+    return true
+end
+
 function BluetoothControl:onDispatcherRegisterActions()
     Dispatcher:registerAction("kindle_hid_status", {
         category = "none", event = "ShowHIDStatus",
@@ -259,6 +264,35 @@ function BluetoothControl:onDispatcherRegisterActions()
         category = "none", event = "RetryPageTurnerConnection",
         title = "Retry page-turner connection", general = true,
     })
+    Dispatcher:registerAction("kindle_hid_connect_joycon", {
+        category = "none", event = "ConnectJoyCon",
+        title = "Connect Joy-Con", general = true,
+    })
+end
+
+function BluetoothControl:_registerSimpleUIQuickActions()
+    local ok, QA = pcall(require, "sui_quickactions")
+    if not ok or type(QA) ~= "table" or type(QA.register) ~= "function" then
+        return
+    end
+    local owner = self
+    QA.register({
+        id = "kindle_hid_connect_joycon",
+        label = "Connect Joy-Con",
+        is_in_place = true,
+        is_async_in_place = true,
+        execute = function() owner:chooseClassicDevice() end,
+    })
+    self._simpleui_qa_registered = true
+end
+
+function BluetoothControl:_unregisterSimpleUIQuickActions()
+    if not self._simpleui_qa_registered then return end
+    local ok, QA = pcall(require, "sui_quickactions")
+    if ok and type(QA) == "table" and type(QA.unregister) == "function" then
+        QA.unregister("kindle_hid_connect_joycon")
+    end
+    self._simpleui_qa_registered = false
 end
 
 function BluetoothControl:onEvdevInputInsert()
@@ -439,6 +473,7 @@ end
 function BluetoothControl:init()
     if self.ui.menu then self.ui.menu:registerToMainMenu(self) end
     self:onDispatcherRegisterActions()
+    self:_registerSimpleUIQuickActions()
     self._footer_text = "PT: ?"
     self._footer_content_func = function() return self._footer_text end
     if self.ui.view and self.ui.view.footer then
@@ -448,6 +483,7 @@ function BluetoothControl:init()
 end
 
 function BluetoothControl:onCloseWidget()
+    self:_unregisterSimpleUIQuickActions()
     if self._scan_poll_cb then UIManager:unschedule(self._scan_poll_cb) end
     if self._pair_poll_cb then UIManager:unschedule(self._pair_poll_cb) end
     if self._connect_poll_cb then UIManager:unschedule(self._connect_poll_cb) end
